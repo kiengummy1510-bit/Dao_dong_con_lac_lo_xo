@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mô phỏng dao động điều hòa của con lắc lò xo nằm ngang</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#16222e;--mut:#5b6b7a;--line:#d5dde5;--x:#1f6fd1;--v:#1b9a54;--a:#d93f2b;--f:#8e3fc8;--wd:#e08a00;--wt:#0e8f9a;--w:#333;--ac:#12507f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--ac);color:#fff;padding:14px 18px}
+header h1{margin:0;font-size:1.45rem}
+header p{margin:2px 0 0;opacity:.9;font-size:.95rem}
+main{max-width:1280px;margin:0 auto;padding:14px;display:grid;gap:14px;grid-template-columns:minmax(290px,350px) 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{margin:0 0 8px;font-size:1.1rem;color:var(--ac)}
+.full{grid-column:1/-1}
+.two{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+.row{margin:10px 0}
+.row label{display:flex;justify-content:space-between;font-weight:600}
+.row b{color:var(--ac)}
+input[type=range]{width:100%;height:28px;accent-color:var(--ac)}
+button{font:inherit;font-weight:600;border:1px solid var(--ac);background:#fff;color:var(--ac);border-radius:8px;padding:8px 12px;cursor:pointer;margin:3px 3px 3px 0}
+button:hover{background:#e8f1f8}
+button.p{background:var(--ac);color:#fff}
+button.p:hover{background:#0d3f66}
+button.pre{display:block;width:100%;text-align:left;font-weight:500}
+canvas{display:block;width:100%}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.92rem;margin-bottom:4px}
+.lg i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cell{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fafcfe}
+.cell span{display:block;font-size:.85rem;color:var(--mut)}
+.cell b{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.ok{margin-top:8px;font-weight:600;color:var(--v)}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;text-align:center}
+th,td{border:1px solid var(--line);padding:6px 8px}
+th{background:#eaf1f7}
+.note{color:var(--mut);font-size:.92rem}
+@media(max-width:860px){main{grid-template-columns:1fr}.two{grid-template-columns:1fr}body{font-size:16px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Dao động điều hòa của con lắc lò xo nằm ngang</h1>
+<p>Vật lí 11 – Bỏ qua ma sát và lực cản · x = A·cos(ωt), thả vật tại biên dương (φ = 0)</p>
+</header>
+<main>
+<!-- Bảng điều khiển -->
+<section class="card">
+<h2>Tham số và điều khiển</h2>
+<div class="row"><label>Khối lượng m <b><span id="vm"></span> kg</b></label><input id="sm" type="range" min="0.05" max="1" step="0.05" value="0.2"></div>
+<div class="row"><label>Độ cứng k <b><span id="vk"></span> N/m</b></label><input id="sk" type="range" min="5" max="100" step="5" value="20"></div>
+<div class="row"><label>Biên độ A <b><span id="vA"></span> cm</b></label><input id="sA" type="range" min="2" max="12" step="1" value="8"></div>
+<div class="row"><label>Tốc độ mô phỏng <b><span id="vs"></span>×</b></label><input id="ss" type="range" min="0.5" max="1" step="0.05" value="1"></div>
+<div>
+<button class="p" id="bRun">Tạm dừng</button>
+<button id="bReset">Đặt lại</button>
+</div>
+<h2 style="margin-top:14px">Chọn nhanh bối cảnh</h2>
+<button class="pre" data-p="0.2,20,8">Mặc định (m = 0,20 kg; k = 20 N/m)</button>
+<button class="pre" data-p="1,10,8">Vật nặng – lò xo mềm (m = 1,00 kg; k = 10 N/m)</button>
+<button class="pre" data-p="0.05,100,8">Vật nhẹ – lò xo cứng (m = 0,05 kg; k = 100 N/m)</button>
+<p class="note">Đổi m, k hoặc A sẽ đặt lại t = 0 và xóa đồ thị cũ.</p>
+</section>
+
+<!-- Hình mô phỏng -->
+<section class="card">
+<h2>Mô phỏng con lắc lò xo</h2>
+<canvas id="c1"></canvas>
+</section>
+
+<!-- Đồ thị -->
+<section class="card full">
+<div class="two">
+<div>
+<h2>Đồ thị x(t), v(t), a(t) (chuẩn hóa theo giá trị cực đại)</h2>
+<div class="lg">
+<span><i style="background:var(--x)"></i>x (cm), cực đại <b id="mx"></b></span>
+<span><i style="background:var(--v)"></i>v (m/s), cực đại <b id="mv"></b></span>
+<span><i style="background:var(--a)"></i>a (m/s²), cực đại <b id="ma"></b></span>
+</div>
+<canvas id="c2"></canvas>
+<p class="note">v sớm pha π/2 so với x; a ngược pha với x.</p>
+</div>
+<div>
+<h2>Đồ thị năng lượng theo thời gian (mJ)</h2>
+<div class="lg">
+<span><i style="background:var(--wd)"></i>W<sub>đ</sub></span>
+<span><i style="background:var(--wt)"></i>W<sub>t</sub></span>
+<span><i style="background:var(--w)"></i>W (cơ năng)</span>
+</div>
+<canvas id="c3"></canvas>
+<p class="note">W<sub>đ</sub> và W<sub>t</sub> biến thiên với chu kì T/2, W không đổi.</p>
+</div>
+</div>
+</section>
+
+<!-- Số liệu thời gian thực -->
+<section class="card full">
+<h2>Số liệu thời gian thực</h2>
+<div class="grid" id="data"></div>
+<div class="ok" id="chk"></div>
+<p class="note">Cặp T²/m và 4π²/k luôn bằng nhau: T chỉ phụ thuộc m và k, không phụ thuộc A.</p>
+</section>
+
+<!-- Bảng kết quả -->
+<section class="card full">
+<h2>Bảng kết quả ghi lại</h2>
+<button class="p" id="bRec">Ghi số liệu</button>
+<button id="bClr">Xóa bảng</button>
+<p class="note">Gợi ý: giữ m, k, đổi A rồi ghi nhiều lần để thấy T không đổi; sau đó đổi m hoặc k để thấy T đổi.</p>
+<div class="sc"><table>
+<thead><tr><th>Lần</th><th>m (kg)</th><th>k (N/m)</th><th>A (cm)</th><th>T (s)</th><th>f (Hz)</th><th>T²/m (s²/kg)</th><th>4π²/k (s²/kg)</th></tr></thead>
+<tbody id="rows"><tr><td colspan="8" class="note">Chưa có dòng nào. Nhấn “Ghi số liệu”.</td></tr></tbody>
+</table></div>
+</section>
+</main>
+
+<script>
+"use strict";
+/* ===== Trạng thái ===== */
+const $=id=>document.getElementById(id);
+const P={m:0.2,k:20,A:8};          // m (kg), k (N/m), A (cm)
+let t=0,run=true,speed=1,last=null; // t (s)
+const rec=[];
+/* Định dạng số kiểu Việt Nam (dấu phẩy), tránh "-0" */
+const fmt=(n,d=2)=>{if(!isFinite(n))n=0;if(Math.abs(n)<0.5*Math.pow(10,-d))n=0;return n.toFixed(d).replace('.',',').replace('-','−')};
+
+/* ===== Vật lí (hệ SI) ===== */
+function phys(tt){
+  const m=P.m,k=P.k,A=P.A/100;              // đổi cm -> m
+  const w=Math.sqrt(k/m),x=A*Math.cos(w*tt),v=-A*w*Math.sin(w*tt),a=-w*w*x;
+  const F=-k*x,Wd=.5*m*v*v,Wt=.5*k*x*x,W=.5*k*A*A,T=2*Math.PI/w;
+  return{m,k,A,w,x,v,a,F,Wd,Wt,W,T,f:1/T};
+}
+
+/* ===== Canvas ===== */
+const cv=[$('c1'),$('c2'),$('c3')],HS=[300,300,300];
+function fit(){
+  const d=window.devicePixelRatio||1;
+  cv.forEach((c,i)=>{
+    c.style.width='100%';c.style.height=HS[i]+'px';
+    const w=c.getBoundingClientRect().width||300;
+    c.cssW=w;c.cssH=HS[i];c.width=Math.round(w*d);c.height=Math.round(HS[i]*d);
+    c.getContext('2d').setTransform(d,0,0,d,0,0);
+  });
+}
+function arrow(g,x,y,len,col,lab){
+  g.strokeStyle=g.fillStyle=col;g.lineWidth=3;
+  g.beginPath();g.arc(x,y,3,0,7);g.fill();
+  if(Math.abs(len)<2)return;
+  const s=Math.sign(len),e=x+len;
+  g.beginPath();g.moveTo(x,y);g.lineTo(e,y);g.stroke();
+  g.beginPath();g.moveTo(e,y);g.lineTo(e-s*10,y-6);g.lineTo(e-s*10,y+6);g.closePath();g.fill();
+  g.font='bold 15px sans-serif';g.textAlign='center';g.fillText(lab,e+s*(s>0?14:-14),y-8);
+}
+function drawSpring(s){
+  const c=cv[0],g=c.getContext('2d'),W=c.cssW,H=c.cssH;
+  g.clearRect(0,0,W,H);
+  const side=34+24*P.m,wallX=34,ppc=(W-wallX-20-side)/26; // 14 cm tự nhiên + 12 cm + lề: luôn vừa khung
+  const O=wallX+14*ppc+side/2,fy=170,X=cm=>O+cm*ppc;
+  const cx=X(s.x*100);
+  g.font='15px sans-serif';g.textAlign='center';
+  // vạch biên và VTCB
+  g.setLineDash([5,5]);g.lineWidth=1.2;
+  [[-P.A,'−A','#555'],[0,'O (VTCB)','#555'],[P.A,'+A','#555']].forEach(([cm,l,col])=>{
+    g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(X(cm),52);g.lineTo(X(cm),222);g.stroke();
+    g.fillText(l,X(cm),44);
+  });
+  g.setLineDash([]);
+  // tường
+  g.fillStyle='#8a97a3';g.fillRect(wallX-10,fy-110,10,114);
+  g.strokeStyle='#8a97a3';g.lineWidth=1.5;
+  for(let y=fy-108;y<fy+4;y+=10){g.beginPath();g.moveTo(wallX-10,y+8);g.lineTo(wallX-20,y);g.stroke()}
+  g.fillStyle='#16222e';g.textAlign='left';g.fillText('Tường',4,fy-116);
+  // mặt phẳng ngang
+  g.fillStyle='#dfe6ec';g.fillRect(wallX-10,fy,W-wallX-4,8);
+  g.fillStyle='#16222e';g.textAlign='right';g.fillText('Mặt phẳng ngang (không ma sát)',W-6,fy+24);
+  // lò xo (zigzag)
+  const sx=wallX,ex=cx-side/2,y0=fy-side/2,n=12,lead=8;
+  g.strokeStyle='#444';g.lineWidth=2.2;g.beginPath();g.moveTo(sx,y0);g.lineTo(sx+lead,y0);
+  for(let i=0;i<n;i++){const xx=sx+lead+(ex-sx-2*lead)*(i+.5)/n;g.lineTo(xx,y0+(i%2?14:-14))}
+  g.lineTo(ex-lead,y0);g.lineTo(ex,y0);g.stroke();
+  // vật nặng
+  g.fillStyle='#2f86d6';g.strokeStyle='#12507f';g.lineWidth=2;
+  g.fillRect(cx-side/2,fy-side,side,side);g.strokeRect(cx-side/2,fy-side,side,side);
+  g.fillStyle='#fff';g.textAlign='center';g.fillText('m',cx,fy-side/2+5);
+  // vectơ vận tốc (trên) và lực kéo về (dưới sàn)
+  const vm=Math.max(s.w*s.A,1e-9),Fm=Math.max(s.k*s.A,1e-9);
+  arrow(g,cx,fy-side-22,s.v/vm*70,'#1b9a54','v');
+  arrow(g,cx,fy+42,s.F/Fm*70,'#8e3fc8','F');
+  // thước Ox (cm)
+  const ry=240;
+  g.strokeStyle='#16222e';g.fillStyle='#16222e';g.lineWidth=1.5;
+  g.beginPath();g.moveTo(X(-12.6),ry);g.lineTo(X(12.8),ry);g.stroke();
+  g.beginPath();g.moveTo(X(12.8),ry);g.lineTo(X(12.8)-8,ry-5);g.lineTo(X(12.8)-8,ry+5);g.closePath();g.fill();
+  g.font='13px sans-serif';g.textAlign='center';
+  for(let cm=-12;cm<=12;cm++){
+    g.beginPath();g.moveTo(X(cm),ry);g.lineTo(X(cm),ry+(cm%2?5:9));g.stroke();
+    if(cm%2===0)g.fillText(fmt(cm,0),X(cm),ry+23);
+  }
+  g.font='bold 14px sans-serif';g.fillText('x (cm)',X(12.8)-4,ry-12);
+  g.fillText('Ox',X(-12.6)-2,ry-8);
+  g.fillStyle='#d93f2b';g.beginPath();g.arc(cx,ry,5,0,7);g.fill(); // vị trí vật trên thước
+  // chú thích vectơ
+  g.font='14px sans-serif';g.textAlign='left';
+  g.fillStyle='#1b9a54';g.fillText('→ Vectơ vận tốc v',wallX,H-6);
+  g.fillStyle='#8e3fc8';g.fillText('→ Vectơ lực kéo về F = −kx',wallX+150,H-6);
+  g.fillStyle='#d93f2b';g.fillText('● Vị trí vật trên Ox',wallX+360,H-6);
+}
+/* Đồ thị chung: lines=[{col,fn}], yl=nhãn trục y, win=cửa sổ thời gian */
+function graph(c,lines,yl,yf,y0,y1,s){
+  const g=c.getContext('2d'),W=c.cssW,H=c.cssH,L=60,R=14,Tp=12,B=40;
+  const Wn=3*s.T,t0=Math.max(0,t-Wn),t1=t0+Wn;
+  const X=u=>L+(u-t0)/Wn*(W-L-R),Y=v=>Tp+(y1-v)/(y1-y0)*(H-Tp-B);
+  g.clearRect(0,0,W,H);g.font='13px sans-serif';g.lineWidth=1;
+  g.strokeStyle='#e3e9ef';g.fillStyle='#5b6b7a';g.textAlign='center';
+  for(let i=0;i<=6;i++){const u=t0+Wn*i/6;g.beginPath();g.moveTo(X(u),Tp);g.lineTo(X(u),H-B);g.stroke();g.fillText(fmt(u,2),X(u),H-B+16)}
+  g.textAlign='right';
+  yl.forEach(v=>{g.strokeStyle=v===0?'#8a97a3':'#e3e9ef';g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.fillText(yf(v),L-6,Y(v)+4)});
+  g.strokeStyle='#16222e';g.lineWidth=1.5;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,H-B);g.lineTo(W-R,H-B);g.stroke();
+  g.textAlign='right';g.font='bold 14px sans-serif';g.fillStyle='#16222e';g.fillText('t (s)',W-R,H-6);
+  const te=Math.min(t,t1);
+  lines.forEach(ln=>{
+    g.strokeStyle=ln.col;g.lineWidth=2.6;g.beginPath();
+    for(let i=0;i<=300;i++){const u=t0+(te-t0)*i/300,y=Y(ln.fn(phys(u)));i?g.lineTo(X(u),y):g.moveTo(X(u),y)}
+    g.stroke();
+    g.fillStyle=ln.col;g.beginPath();g.arc(X(te),Y(ln.fn(s)),4.5,0,7);g.fill();
+  });
+  g.strokeStyle='#999';g.setLineDash([4,4]);g.beginPath();g.moveTo(X(te),Tp);g.lineTo(X(te),H-B);g.stroke();g.setLineDash([]);
+}
+/* ===== Bảng số liệu ===== */
+const defs=[['t','t (s)'],['x','x (cm)'],['v','v (m/s)'],['a','a (m/s²)'],['F','F (N)'],['Wd','W đ (mJ)'],['Wt','W t (mJ)'],['W','W (mJ)'],['T','T (s)'],['f','f (Hz)'],['w','ω (rad/s)'],['r1','T²/m (s²/kg)'],['r2','4π²/k (s²/kg)']];
+$('data').innerHTML=defs.map(d=>`<div class="cell"><span>${d[1]}</span><b id="d_${d[0]}">0</b></div>`).join('');
+function table(s){
+  const set=(k,v)=>$('d_'+k).textContent=v;
+  set('t',fmt(t,3));set('x',fmt(s.x*100,2));set('v',fmt(s.v,3));set('a',fmt(s.a,2));set('F',fmt(s.F,3));
+  set('Wd',fmt(s.Wd*1e3,2));set('Wt',fmt(s.Wt*1e3,2));set('W',fmt(s.W*1e3,2));
+  set('T',fmt(s.T,3));set('f',fmt(s.f,2));set('w',fmt(s.w,2));
+  set('r1',fmt(s.T*s.T/s.m,3));set('r2',fmt(4*Math.PI*Math.PI/s.k,3));
+  const e=Math.abs(s.Wd+s.Wt-s.W);
+  $('chk').textContent='Kiểm tra: W đ + W t = '+fmt((s.Wd+s.Wt)*1e3,2)+' mJ = W = '+fmt(s.W*1e3,2)+' mJ'+(e<1e-9?'  ✓ cơ năng bảo toàn':'');
+}
+/* ===== Vòng lặp vẽ ===== */
+function render(){
+  const s=phys(t);
+  drawSpring(s);
+  graph(cv[1],[{col:'#1f6fd1',fn:p=>p.x/p.A},{col:'#1b9a54',fn:p=>p.v/(p.w*p.A)},{col:'#d93f2b',fn:p=>p.a/(p.w*p.w*p.A)}],[-1,-.5,0,.5,1],v=>fmt(v,1),-1.15,1.15,s);
+  graph(cv[2],[{col:'#e08a00',fn:p=>p.Wd*1e3},{col:'#0e8f9a',fn:p=>p.Wt*1e3},{col:'#333',fn:p=>p.W*1e3}],[0,s.W*500,s.W*1000],v=>fmt(v,1),0,s.W*1150,s);
+  table(s);
+}
+function frame(ts){
+  if(last===null)last=ts;
+  const dt=Math.min((ts-last)/1000,.05);last=ts;
+  if(run)t+=dt*speed;
+  render();requestAnimationFrame(frame);
+}
+/* ===== Điều khiển ===== */
+function labels(){
+  $('vm').textContent=fmt(P.m,2);$('vk').textContent=fmt(P.k,0);$('vA').textContent=fmt(P.A,0);$('vs').textContent=fmt(speed,2);
+  const s=phys(0);
+  $('mx').textContent='±'+fmt(P.A,0)+' cm';$('mv').textContent='±'+fmt(s.w*s.A,2);$('ma').textContent='±'+fmt(s.w*s.w*s.A,2);
+}
+function changed(){t=0;labels();}   // đổi tham số: t = 0, đồ thị cũ tự bị xóa
+function readSliders(){
+  P.m=Math.max(.05,Math.round(parseFloat($('sm').value)*100)/100||.2);
+  P.k=Math.max(5,parseFloat($('sk').value)||20);
+  P.A=Math.max(2,parseFloat($('sA').value)||8);
+  changed();
+}
+['sm','sk','sA'].forEach(id=>$(id).addEventListener('input',readSliders));
+$('ss').addEventListener('input',()=>{speed=Math.min(1,Math.max(.5,parseFloat($('ss').value)||1));labels()});
+document.querySelectorAll('.pre').forEach(b=>b.onclick=()=>{
+  const [m,k,A]=b.dataset.p.split(',').map(Number);
+  $('sm').value=m;$('sk').value=k;$('sA').value=A;readSliders();
+});
+$('bRun').onclick=()=>{run=!run;$('bRun').textContent=run?'Tạm dừng':'Chạy'};
+$('bReset').onclick=()=>{t=0;run=false;$('bRun').textContent='Chạy'};
+$('bRec').onclick=()=>{
+  const s=phys(0);rec.push([P.m,P.k,P.A,s.T,s.f,s.T*s.T/P.m,4*Math.PI*Math.PI/P.k]);drawRows();
+};
+$('bClr').onclick=()=>{rec.length=0;drawRows()};
+function drawRows(){
+  $('rows').innerHTML=rec.length?rec.map((r,i)=>`<tr><td>${i+1}</td><td>${fmt(r[0],2)}</td><td>${fmt(r[1],0)}</td><td>${fmt(r[2],0)}</td><td>${fmt(r[3],3)}</td><td>${fmt(r[4],2)}</td><td>${fmt(r[5],3)}</td><td>${fmt(r[6],3)}</td></tr>`).join(''):'<tr><td colspan="8" class="note">Chưa có dòng nào. Nhấn “Ghi số liệu”.</td></tr>';
+}
+window.addEventListener('resize',fit);
+fit();labels();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
